@@ -107,7 +107,7 @@ This keeps the `library-data` volume, so your data is preserved. Do not add `-v`
 
 ## License
 
-Copyright ozlemhakdagli. Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+Copyright ozlemhakdagli. Licensed under the GNU Affero General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
 
 ## Development
 
