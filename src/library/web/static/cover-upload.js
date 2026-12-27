@@ -11,7 +11,18 @@
     if (!input || !preview) return;
 
     function showFile(file) {
-      if (!file || !file.type || file.type.indexOf("image/") !== 0) return;
+      if (!file) return;
+      if (/\.(heic|heif)$/i.test(file.name)) {
+        // Most browsers cannot display HEIC; show the file name alone.
+        preview.classList.add("hidden");
+        if (filename) {
+          filename.textContent = file.name;
+          filename.classList.remove("hidden");
+        }
+        if (text) text.classList.add("hidden");
+        return;
+      }
+      if (!file.type || file.type.indexOf("image/") !== 0) return;
       var reader = new FileReader();
       reader.onload = function (event) {
         preview.src = event.target.result;

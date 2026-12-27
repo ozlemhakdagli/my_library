@@ -98,7 +98,10 @@
   <section class="min-w-0">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <h1 class="title">{{ t("title_books") }}</h1>
-      <a href="/books/new" class="btn-primary no-underline">+ {{ t("add_book") }}</a>
+      <div class="flex flex-wrap gap-2">
+        <a href="/books/bulk" class="btn-secondary no-underline">{{ t("bulk_title") }}</a>
+        <a href="/books/new" class="btn-primary no-underline">+ {{ t("add_book") }}</a>
+      </div>
     </div>
     {% include "_results.html" %}
   </section>

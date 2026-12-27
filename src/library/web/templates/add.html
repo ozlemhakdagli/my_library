@@ -2,9 +2,25 @@
 {% from "_cover_dropzone.html" import dropzone %}
 {% block title %}{{ t("btn_add") }}{% endblock %}
 {% block content %}
-<h1>{{ t("btn_add") }}</h1>
+<div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+  <h1>{{ t("btn_add") }}</h1>
+  <a href="/books/bulk" class="btn-secondary no-underline">{{ t("bulk_title") }}</a>
+</div>
+{% if added_book %}
+<p class="panel mb-3" role="status">{{ t("msg_book_added") }} <a href="/books/{{ added_book.id }}">{{ added_book.title }}</a></p>
+{% endif %}
 
 <form id="book-form" class="panel grid gap-3" method="post" action="/books/new" enctype="multipart/form-data">
+  {% if duplicate %}
+  <div class="grid gap-2 rounded-lg bg-warn-bg p-3" role="alert">
+    <p>{{ t("dup_warning") }} <a href="/books/{{ duplicate.id }}">{{ duplicate.title }}{% if duplicate.authors %} — {{ duplicate.authors | join("; ") }}{% endif %}</a></p>
+    <button type="submit" name="duplicate_ok" value="{{ duplicate_key }}" class="btn-primary">{{ t("dup_add_anyway") }}</button>
+  </div>
+  {% endif %}
+  {% if cover_data %}
+  <input type="hidden" name="cover_data" value="{{ cover_data }}">
+  <img src="data:image/jpeg;base64,{{ cover_data }}" alt="{{ t('field_cover') }}" class="h-24 w-24 rounded-lg object-cover">
+  {% endif %}
   {# Only this block is replaced by the photo suggestion; the file input outside it keeps its selection. #}
   <div id="book-fields" class="grid gap-3">
     <label class="grid gap-1 [&>span]:text-sm [&>span]:text-muted">
@@ -42,8 +58,11 @@
   <div class="flex flex-wrap gap-2">
     <button type="button" id="ocr-button" disabled class="btn-secondary"
             hx-post="/books/ocr" hx-encoding="multipart/form-data"
-            hx-target="#book-fields" hx-select="#book-fields" hx-swap="outerHTML">{{ t("btn_ocr_fill") }}</button>
+            hx-target="#book-fields" hx-select="#book-fields" hx-swap="outerHTML"
+            hx-disabled-elt="this" hx-indicator="#ocr-busy">{{ t("btn_ocr_fill") }}</button>
+    <span id="ocr-busy" class="htmx-indicator meta self-center" role="status">{{ t("ocr_reading") }}</span>
     <button type="submit" class="btn-primary">{{ t("btn_add") }}</button>
+    <button type="submit" name="after" value="new" class="btn-secondary">{{ t("btn_add_another") }}</button>
   </div>
 </form>
 <script>

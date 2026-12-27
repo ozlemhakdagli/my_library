@@ -12,6 +12,9 @@ import io
 import os
 
 from PIL import Image, ImageOps
+from pillow_heif import register_heif_opener
+
+register_heif_opener()  # iPhone photos
 
 COVER_PALETTE: tuple[str, ...] = (
     "#5b2e2a",
@@ -48,7 +51,7 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_SIDE = 600
 JPEG_QUALITY = 85
 PHOTO_FALLBACK_COLOR = "#4a3f6b"
-_ACCEPTED_FORMATS = frozenset({"JPEG", "PNG", "WEBP"})
+_ACCEPTED_FORMATS = frozenset({"JPEG", "PNG", "WEBP", "HEIF"})
 _PALETTE_SIZE = 5
 _SAMPLE_SIDE = 64
 
@@ -65,6 +68,25 @@ def _open_cover(image_bytes: bytes) -> Image.Image:
     if fmt not in _ACCEPTED_FORMATS:
         raise ValueError(f"unsupported cover image type: {fmt}")
     return img
+
+
+def to_jpeg(image_bytes: bytes, max_side: int = MAX_SIDE) -> bytes:
+    """The photo turned upright, shrunk to ``max_side`` and re-encoded as JPEG.
+
+    Raises ValueError for an unsupported, unreadable or oversized upload.
+    """
+    img = ImageOps.exif_transpose(_open_cover(image_bytes)).convert("RGB")
+    img.thumbnail((max_side, max_side))
+    out = io.BytesIO()
+    img.save(out, format="JPEG", quality=JPEG_QUALITY)
+    return out.getvalue()
+
+
+def ocr_input(image_bytes: bytes) -> bytes:
+    """The photo in a format Tesseract reads: HEIC becomes JPEG, others stay as they are."""
+    if _open_cover(image_bytes).format == "HEIF":
+        return to_jpeg(image_bytes, 2400)
+    return image_bytes
 
 
 def dominant_color(img: Image.Image) -> str:

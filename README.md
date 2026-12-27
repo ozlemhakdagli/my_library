@@ -17,6 +17,7 @@ A single-user personal book library. You browse, search and edit your books in a
 ## Features
 
 - Book list with search and filters (shelf, reading status, types, publisher, authors, review state), 15 books per page
+- Add books one at a time, or in bulk from an Excel/CSV list, pasted text or photos (see below)
 - Book details with cover photos, reading status, reading dates, shelf and types
 - Shelves and types, managed on their own pages
 - Loans: lend a book, record its return, and see the loan history
@@ -63,6 +64,17 @@ LIBRARY_LLM_MODEL=google/gemma-4-12b-qat
 ```
 
 If the server is not running, the rest of the app works normally.
+
+## Adding many books
+
+Open **Bulk add** on the book list (http://localhost:8765/books/bulk).
+
+- **From a list:** an `.xlsx` or `.csv` file, or pasted text with one `Title; Author; Publisher` per line. Only the title is required.
+- **From photos:** JPEG, PNG, WEBP or HEIC. The local LM Studio model reads them, so it must support images. A photo of a single book becomes its cover.
+
+Every row is shown for checking before anything is saved. Books you already have arrive unticked. A backup is made first, and either all ticked books are added or none.
+
+LM Studio must listen on an address the container can reach. On Linux with the default Docker network: `lms server start --bind 172.17.0.1`.
 
 ## Importing the raw data
 

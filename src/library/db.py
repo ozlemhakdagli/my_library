@@ -1,5 +1,5 @@
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
@@ -293,7 +293,7 @@ def _book_to_dict(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
     }
 
 
-def add_book(
+def _insert_book(
     conn: sqlite3.Connection,
     *,
     title: str,
@@ -303,6 +303,7 @@ def add_book(
     note: str = "",
     review_status: str = "ok",
 ) -> int:
+    """Insert one book and its history. The caller owns the transaction."""
     title_text = _text(title)
     if title_text is None:
         raise ValueError("title is required")
@@ -313,35 +314,83 @@ def add_book(
     note_text = _text(note)
     ts = _now()
 
-    with conn:
-        publisher_id = _get_or_create_publisher(conn, publisher_text) if publisher_text else None
-        cur = conn.execute(
-            "INSERT INTO book (title, subtitle, norm_title, publisher_id, review_status, note, "
-            "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                title_text,
-                subtitle_text,
-                norm(title_text),
-                publisher_id,
-                review_status,
-                note_text,
-                ts,
-                ts,
-            ),
-        )
-        book_id = cur.lastrowid
-        _set_authors(conn, book_id, names)
-        initial = {
-            "title": title_text,
-            "subtitle": subtitle_text,
-            "note": note_text,
-            "review_status": review_status,
-            "publisher": publisher_text,
-            "authors": "; ".join(names) or None,
-        }
-        entries = [HistoryEntry(f, None, v) for f, v in initial.items() if v is not None]
-        _write_history(conn, book_id, entries, ts)
+    publisher_id = _get_or_create_publisher(conn, publisher_text) if publisher_text else None
+    cur = conn.execute(
+        "INSERT INTO book (title, subtitle, norm_title, publisher_id, review_status, note, "
+        "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            title_text,
+            subtitle_text,
+            norm(title_text),
+            publisher_id,
+            review_status,
+            note_text,
+            ts,
+            ts,
+        ),
+    )
+    book_id = cur.lastrowid
+    _set_authors(conn, book_id, names)
+    initial = {
+        "title": title_text,
+        "subtitle": subtitle_text,
+        "note": note_text,
+        "review_status": review_status,
+        "publisher": publisher_text,
+        "authors": "; ".join(names) or None,
+    }
+    entries = [HistoryEntry(f, None, v) for f, v in initial.items() if v is not None]
+    _write_history(conn, book_id, entries, ts)
     return book_id
+
+
+def add_book(
+    conn: sqlite3.Connection,
+    *,
+    title: str,
+    subtitle: str = "",
+    author_names: Sequence[str] = (),
+    publisher: str = "",
+    note: str = "",
+    review_status: str = "ok",
+) -> int:
+    with conn:
+        return _insert_book(
+            conn,
+            title=title,
+            subtitle=subtitle,
+            author_names=author_names,
+            publisher=publisher,
+            note=note,
+            review_status=review_status,
+        )
+
+
+def add_books(
+    conn: sqlite3.Connection,
+    books: Sequence[dict],
+    store_cover: Callable[[int, bytes], tuple[str, str]] | None = None,
+) -> list[int]:
+    """Add all books in one transaction: an error leaves the database unchanged.
+
+    Each dict holds the keyword arguments of `add_book` and optionally ``cover`` (image
+    bytes), which `store_cover` writes to disk, returning the file name and colour.
+    """
+    ids = []
+    with conn:
+        for book in books:
+            values = dict(book)
+            cover = values.pop("cover", None)
+            book_id = _insert_book(conn, **values)
+            if cover and store_cover is not None:
+                file_name, color = store_cover(book_id, cover)
+                conn.execute(
+                    "UPDATE book SET cover_file = ?, cover_color = ? WHERE id = ?",
+                    (file_name, color, book_id),
+                )
+                _write_history(conn, book_id, [HistoryEntry("cover", None, file_name)], _now())
+            ids.append(book_id)
+    return ids
 
 
 def get_book(conn: sqlite3.Connection, book_id: int) -> dict | None:

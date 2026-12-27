@@ -1,7 +1,7 @@
 {% macro dropzone(t, hint_text, preview_url=none, help_id="cover-help") %}
 <div class="cover-dropzone group relative grid place-items-center gap-2 rounded-xl border-2 border-dashed border-line bg-bg px-4 py-6 text-center transition-colors hover:border-accent"
      data-cover-dropzone aria-describedby="{{ help_id }}">
-  <input type="file" name="cover" accept="image/*" aria-describedby="{{ help_id }}"
+  <input type="file" name="cover" accept="image/*,.heic,.heif" aria-describedby="{{ help_id }}"
          class="absolute inset-0 h-full w-full cursor-pointer opacity-0">
   <img class="cover-dropzone-preview hidden h-24 w-24 rounded-lg object-cover shadow-sm"
        {% if preview_url %}src="{{ preview_url }}" alt=""{% endif %} alt="">

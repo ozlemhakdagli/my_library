@@ -19,6 +19,10 @@ class LLMError(Exception):
     """A short, user-displayable description of an LLM failure."""
 
 
+class LLMUnavailable(LLMError):
+    """The server cannot be reached or refuses the request, so trying again now is pointless."""
+
+
 def make_client(settings: Settings, transport: httpx.BaseTransport | None = None) -> httpx.Client:
     return httpx.Client(timeout=settings.llm_timeout, transport=transport)
 
@@ -35,7 +39,14 @@ def _first_json_object(text: str) -> dict | None:
     return None
 
 
-def chat_json(client: httpx.Client, settings: Settings, system: str, user: str) -> dict:
+def chat_json(
+    client: httpx.Client,
+    settings: Settings,
+    system: str,
+    user: str | list[dict],
+    timeout: float | None = None,
+) -> dict:
+    """Ask for a JSON object. ``user`` is text, or content parts when an image is sent."""
     body: dict = {
         "messages": [
             {"role": "system", "content": system},
@@ -48,14 +59,17 @@ def chat_json(client: httpx.Client, settings: Settings, system: str, user: str) 
     url = settings.llm_url.rstrip("/") + "/chat/completions"
 
     try:
-        response = client.post(url, json=body)
+        if timeout is None:
+            response = client.post(url, json=body)
+        else:
+            response = client.post(url, json=body, timeout=timeout)
     except httpx.TimeoutException as exc:
-        raise LLMError("Yapay zekâ sunucusu zamanında yanıt vermedi.") from exc
+        raise LLMUnavailable("Yapay zekâ sunucusu zamanında yanıt vermedi.") from exc
     except httpx.HTTPError as exc:
-        raise LLMError("Yapay zekâ sunucusuna bağlanılamadı. LM Studio açık mı?") from exc
+        raise LLMUnavailable("Yapay zekâ sunucusuna bağlanılamadı. LM Studio açık mı?") from exc
 
     if response.status_code >= 400:
-        raise LLMError(f"Yapay zekâ sunucusu hata döndürdü (HTTP {response.status_code}).")
+        raise LLMUnavailable(f"Yapay zekâ sunucusu hata döndürdü (HTTP {response.status_code}).")
 
     try:
         content = response.json()["choices"][0]["message"]["content"]

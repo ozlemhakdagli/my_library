@@ -1,0 +1,22 @@
+{% for row in rows %}
+<tr class="border-t border-line align-top">
+  <td class="p-2">
+    <input type="hidden" name="row" value="{{ row.key }}">
+    <input type="hidden" name="note.{{ row.key }}" value="{{ row.note }}">
+    <input type="hidden" name="cover.{{ row.key }}" value="{{ row.cover }}">
+    <input type="hidden" name="ack.{{ row.key }}" value="{{ row.ack }}">
+    <input type="checkbox" name="pick.{{ row.key }}" value="1" {% if row.picked %}checked{% endif %} data-bulk-pick
+           class="mt-2 h-5 w-5 accent-accent" aria-label="{{ t('bulk_pick') }}: {{ row.title }}">
+  </td>
+  <td class="p-2">
+    {% if row.cover %}<img src="data:image/jpeg;base64,{{ row.cover }}" alt="" class="h-16 w-12 rounded object-cover">{% endif %}
+  </td>
+  <td class="grid gap-1 p-2">
+    <input type="text" name="title.{{ row.key }}" value="{{ row.title }}" maxlength="300" aria-label="{{ t('field_title') }}" placeholder="{{ t('field_title') }}">
+    <input type="text" name="subtitle.{{ row.key }}" value="{{ row.subtitle }}" maxlength="300" aria-label="{{ t('field_subtitle') }}" placeholder="{{ t('field_subtitle') }}">
+  </td>
+  <td class="p-2"><input type="text" name="authors.{{ row.key }}" value="{{ row.authors }}" maxlength="1000" aria-label="{{ t('field_authors') }}"></td>
+  <td class="p-2"><input type="text" name="publisher.{{ row.key }}" value="{{ row.publisher }}" maxlength="300" aria-label="{{ t('field_publisher') }}"></td>
+  <td class="p-2"><span class="badge {% if row.status != 'new' %}badge-warn{% endif %} mt-2 whitespace-nowrap">{{ t("bulk_status_" ~ row.status) }}</span></td>
+</tr>
+{% endfor %}

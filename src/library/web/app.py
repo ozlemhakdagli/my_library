@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from library import db, migrate
 from library.backup import export_csv, make_backup
 from library.config import Settings
-from library import covers, ocr
+from library import bulk, covers, ocr
 from library.covers import book_cover_color, save_cover
 from library.db import (
     READING_STATUSES,
@@ -34,6 +34,7 @@ from library.llm import (
     json_from_text,
     stream_chat,
     LLMError,
+    LLMUnavailable,
     chat_json,
     in_library,
     make_client,
@@ -42,6 +43,7 @@ from library.llm import (
     parse_suggestions,
 )
 from library.norm import norm
+from library.web import bulk_routes
 
 WEB_DIR = Path(__file__).parent
 PAGE_SIZE = 15
@@ -512,11 +514,21 @@ def create_app(
         active_lang = resolve_lang(lang, request.cookies.get("lang"), settings.default_lang)
         return lambda key, **kwargs: translate(active_lang, key, **kwargs)
 
+    bulk_routes.register(app, settings, render, translator, _open_db)
+
     @app.get("/books/new", response_class=HTMLResponse)
-    def book_add_form(request: Request, lang: str | None = None) -> HTMLResponse:
+    def book_add_form(
+        request: Request, lang: str | None = None, added: int | None = None
+    ) -> HTMLResponse:
         empty = {field: "" for field, _ in EDITABLE_FIELDS}
         empty["review_status"] = "ok"
-        return render(request, "add.html", lang, values=empty, cover_error=None)
+        added_book = None
+        if added is not None:
+            with _open_db(settings) as conn:
+                added_book = db.get_book(conn, added)
+        return render(
+            request, "add.html", lang, values=empty, cover_error=None, added_book=added_book
+        )
 
     @app.post("/books/new", response_model=None)
     def book_add_submit(
@@ -527,9 +539,17 @@ def create_app(
         publisher: Annotated[str, Form()] = "",
         note: Annotated[str, Form()] = "",
         review_status: Annotated[str, Form()] = "ok",
+        cover_data: Annotated[str, Form()] = "",
+        duplicate_ok: Annotated[str, Form()] = "",
+        after: Annotated[str, Form()] = "",
         lang: str | None = None,
         cover: Annotated[UploadFile | None, File()] = None,
     ) -> HTMLResponse | RedirectResponse:
+        """Add a book. A book that looks already added is saved only after a confirmation.
+
+        `duplicate_ok` holds the normalized title the user confirmed; `cover_data` carries
+        the chosen photo through that confirmation, since a browser clears file fields.
+        """
         posted = {
             "title": title,
             "subtitle": subtitle,
@@ -558,7 +578,24 @@ def create_app(
                     values=posted,
                     cover_error=translator(request, lang)("err_cover_type"),
                 )
+        else:
+            photo = bulk_routes.decode_cover(cover_data)
         with _open_db(settings) as conn:
+            title_key = bulk.title_key(data.title)
+            if duplicate_ok != title_key:
+                found, found_id = bulk.KnownBooks.from_db(conn).match(data.title, data.authors)
+                if found:
+                    return render(
+                        request,
+                        "add.html",
+                        lang,
+                        status_code=409,
+                        values=posted,
+                        cover_error=None,
+                        duplicate=db.get_book(conn, found_id),
+                        duplicate_key=title_key,
+                        cover_data=bulk_routes.encode_cover(photo) if photo else "",
+                    )
             book_id = db.add_book(
                 conn,
                 title=data.title,
@@ -571,7 +608,8 @@ def create_app(
             if photo is not None:
                 file_name, color = save_cover(photo, book_id, settings.cover_dir)
                 db.set_book_cover(conn, book_id, file_name, color)
-        return RedirectResponse(f"/books/{book_id}", status_code=303)
+        target = f"/books/new?added={book_id}" if after == "new" else f"/books/{book_id}"
+        return RedirectResponse(target, status_code=303)
 
     @app.post("/books/ocr", response_class=HTMLResponse, response_model=None)
     def book_ocr_suggest(
@@ -585,9 +623,11 @@ def create_app(
         lang: str | None = None,
         cover: Annotated[UploadFile | None, File()] = None,
     ) -> HTMLResponse:
-        """Read the cover photo and return the add form with title and author suggested.
+        """Read the cover photo and return the add form with the fields suggested.
 
-        Nothing is saved here. Typed values are kept when OCR finds no suggestion.
+        The local vision model reads the photo. Tesseract, which often misreads designed
+        covers, is used only when the model cannot be reached. Nothing is saved here, and
+        typed values are kept where there is no suggestion.
         """
         posted = {
             "title": title,
@@ -611,13 +651,25 @@ def create_app(
                 cover_error=t("err_cover_type"),
                 ocr_note=None,
             )
-        suggested_title, suggested_author = ocr.suggest_title_author(ocr.ocr_text(photo))
-        values = dict(posted)
-        if suggested_title:
-            values["title"] = suggested_title
-        if suggested_author:
-            values["authors"] = suggested_author
-        note_key = "ocr_suggestion_note" if suggested_title or suggested_author else "ocr_no_suggestion"
+        note_key = "ocr_suggestion_note"
+        try:
+            row = bulk_routes.read_photo(app.state.llm_client, settings, photo)[0]
+            suggested = {
+                "title": row.title,
+                "subtitle": row.subtitle,
+                "authors": row.authors,
+                "publisher": row.publisher,
+                "note": "" if posted["note"].strip() else row.note,
+            }
+        except LLMUnavailable:
+            note_key = "ocr_basic_note"
+            title_read, author_read = ocr.suggest_title_author(
+                ocr.ocr_text(covers.ocr_input(photo))
+            )
+            suggested = {"title": title_read, "authors": author_read}
+        values = {**posted, **{name: text for name, text in suggested.items() if text}}
+        if not any(suggested.values()):
+            note_key = "ocr_no_suggestion" if note_key == "ocr_suggestion_note" else "bulk_err_llm"
         return render(
             request,
             "add.html",

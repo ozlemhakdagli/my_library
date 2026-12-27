@@ -269,7 +269,7 @@ def test_detail_page_has_cover_change_form_in_turkish(paths, seeded):
 
 def test_add_form_has_cover_file_field(paths):
     html = _client(paths).get("/books/new").text
-    assert 'type="file" name="cover" accept="image/*"' in html
+    assert 'type="file" name="cover" accept="image/*,.heic,.heif"' in html
     assert 'enctype="multipart/form-data"' in html
 
 

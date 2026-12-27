@@ -159,7 +159,7 @@ def test_ocr_fills_form_with_suggestions_and_saves_nothing(paths, monkeypatch):
     html = response.text
     assert _field_value(html, "title") == "1984"
     assert _field_value(html, "authors") == "GEORGE ORWELL"
-    assert "Suggested from the cover photo" in html
+    assert "a simpler reader was used" in html
     assert _book_count(paths) == before
 
 
