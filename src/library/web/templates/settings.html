@@ -6,12 +6,7 @@
 <section class="section grid gap-3">
   <p class="eyebrow">{{ t("settings_backup_title") }}</p>
   <p class="meta">{{ t("settings_backup_help") }}</p>
-  <form method="post" action="/settings/backup?lang={{ lang }}">
-    <button type="submit" class="btn-secondary">{{ t("btn_backup") }}</button>
-  </form>
-  {% if backup_path %}
-  <p class="rounded-md bg-surface p-3 text-accent" role="status">{{ t("settings_backup_done", path=backup_path) }}</p>
-  {% endif %}
+  <p><a href="/settings/backup.zip" download class="btn-secondary no-underline">{{ t("btn_backup") }}</a></p>
 </section>
 
 <section class="section grid gap-3">

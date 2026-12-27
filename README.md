@@ -24,7 +24,7 @@ A single-user personal book library. You browse, search and edit your books in a
 - Review queue for entries that need a second look
 - Reading overview: books per status and books finished per year
 - Local AI assistant that answers questions about your library (optional, see below)
-- CSV export and database backups from the Settings page
+- CSV export and one-file backups (books and covers) from the Settings page
 
 ## Quick start
 
@@ -88,11 +88,19 @@ After the import, the database in the volume is the only source of truth. The Ex
 
 ## Backups
 
-Open the Settings page (http://localhost:8765/settings) and press the backup button. Backups are written inside the volume to `/data/backups`. To copy them to the host:
+Open the Settings page (http://localhost:8765/settings) and press **Download backup**. The ZIP file holds the database (`library.db`) and the cover photos (`covers/`). Keep a copy outside this computer.
+
+To restore a backup, which replaces the current library, run in the project directory:
 
 ```bash
-docker compose cp library:/data/backups ./backups
+unzip library-backup-*.zip -d restore
+docker compose stop
+docker compose cp restore/library.db library:/data/library.db
+docker compose cp restore/covers library:/data/
+docker compose start
 ```
+
+Bulk add also saves a copy of the database, without covers, to `/data/backups` inside the volume.
 
 ## Repository contents
 

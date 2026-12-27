@@ -1,8 +1,11 @@
 import csv
 import os
 import sqlite3
+import tempfile
+import zipfile
 from contextlib import closing
 from datetime import datetime
+from pathlib import Path
 
 from library import db
 
@@ -19,6 +22,24 @@ def make_backup(db_path: str, backup_dir: str, now: datetime) -> str:
     with closing(sqlite3.connect(db_path)) as src, closing(sqlite3.connect(target)) as dst:
         src.backup(dst)
     return target
+
+
+def make_backup_zip(db_path: str, cover_dir: str, out_path: str, now: datetime) -> int:
+    """Write the database and all cover photos to one ZIP file.
+
+    The archive holds ``library.db`` and ``covers/<book id>.jpg``. Returns the number of covers.
+    """
+    count = 0
+    with tempfile.TemporaryDirectory() as tmp_dir, zipfile.ZipFile(out_path, "w") as archive:
+        copy = make_backup(db_path, tmp_dir, now)
+        archive.write(copy, "library.db", compress_type=zipfile.ZIP_DEFLATED)
+        for path in sorted(Path(cover_dir).glob("*.jpg")):
+            try:
+                archive.write(path, f"covers/{path.name}")  # JPEG does not compress further
+            except FileNotFoundError:
+                continue  # removed in the app meanwhile
+            count += 1
+    return count
 
 
 def export_csv(conn: sqlite3.Connection, out_path: str) -> int:

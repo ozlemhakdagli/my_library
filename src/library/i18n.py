@@ -134,7 +134,7 @@ DICTIONARIES: dict[str, dict[str, str]] = {
         "btn_search": "Search",
         "btn_lend": "Lend",
         "btn_return": "Return",
-        "btn_backup": "Backup",
+        "btn_backup": "Download backup",
         "btn_export": "Export",
         # adding books: duplicates and bulk
         "btn_add_another": "Save and add another",
@@ -249,8 +249,7 @@ DICTIONARIES: dict[str, dict[str, str]] = {
         "reason_unreadable": "unreadable",
         # settings
         "settings_backup_title": "Backup",
-        "settings_backup_help": "Save a copy of the database file to the backup folder.",
-        "settings_backup_done": "Backup saved to {path}",
+        "settings_backup_help": "Download your books and cover photos as one ZIP file. Keep a copy outside this computer.",
         "settings_export_title": "CSV export",
         "settings_export_help": "Download all books (deleted books are not included) as a CSV file.",
         "settings_language_title": "Language",
@@ -410,7 +409,7 @@ DICTIONARIES: dict[str, dict[str, str]] = {
         "btn_search": "Ara",
         "btn_lend": "Ödünç ver",
         "btn_return": "İade al",
-        "btn_backup": "Yedekle",
+        "btn_backup": "Yedeği indir",
         "btn_export": "Dışa aktar",
         # adding books: duplicates and bulk
         "btn_add_another": "Kaydet ve yenisini ekle",
@@ -525,8 +524,7 @@ DICTIONARIES: dict[str, dict[str, str]] = {
         "reason_unreadable": "okunamadı",
         # settings
         "settings_backup_title": "Yedek",
-        "settings_backup_help": "Veritabanı dosyasının bir kopyasını yedek klasörüne kaydeder.",
-        "settings_backup_done": "Yedek kaydedildi: {path}",
+        "settings_backup_help": "Kitap bilgilerinizi ve kapak fotoğraflarını tek bir ZIP dosyası olarak indirir. Bir kopyasını bu bilgisayarın dışında saklayın.",
         "settings_export_title": "CSV dışa aktarma",
         "settings_export_help": "Tüm kitapları (silinenler dahil değil) CSV dosyası olarak indirir.",
         "settings_language_title": "Dil",

@@ -16,9 +16,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import BaseModel, Field, ValidationError, field_validator
+from starlette.background import BackgroundTask
 
 from library import db, migrate
-from library.backup import export_csv, make_backup
+from library.backup import export_csv, make_backup_zip
 from library.config import Settings
 from library import bulk, covers, ocr
 from library.covers import book_cover_color, save_cover
@@ -1549,14 +1550,28 @@ def create_app(
 
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request, lang: str | None = None) -> HTMLResponse:
-        return render(request, "settings.html", lang, backup_path=None)
+        return render(request, "settings.html", lang)
 
-    @app.post("/settings/backup", response_class=HTMLResponse)
-    def settings_backup(request: Request, lang: str | None = None) -> HTMLResponse:
+    @app.get("/settings/backup.zip")
+    def settings_backup() -> FileResponse:
+        """Download the database and the cover photos as one ZIP file."""
         with _open_db(settings):
             pass  # make sure the schema exists so the copy is a usable database
-        path = make_backup(settings.db_path, settings.backup_dir, datetime.now())
-        return render(request, "settings.html", lang, backup_path=path)
+        now = datetime.now()
+        with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
+            path = Path(tmp.name)
+        try:
+            make_backup_zip(settings.db_path, settings.cover_dir, str(path), now)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        return FileResponse(
+            path,
+            media_type="application/zip",
+            filename=now.strftime("library-backup-%Y%m%d-%H%M%S.zip"),
+            headers={"Cache-Control": "no-store"},
+            background=BackgroundTask(path.unlink, missing_ok=True),
+        )
 
     @app.get("/settings/export.csv")
     def settings_export_csv() -> Response:
